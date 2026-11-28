@@ -1,0 +1,5 @@
+# personal data, keys and logs stay on this Mac
+data/
+__pycache__/
+*.pyc
+.DS_Store

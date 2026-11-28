@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en" data-theme="pikachu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Planner">
+<meta name="theme-color" content="#ffe66d">
+<title>Vincent Planner</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.png">
+<link rel="apple-touch-icon" href="/static/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mascot" id="mascot"></div>
+    <div>
+      <h1>Vincent Planner</h1>
+      <p class="tagline" id="tagline"></p>
+    </div>
+  </div>
+
+  <div class="themes" id="themes" title="Pick a theme">
+    <button data-theme="snoopy" title="Snoopy">🐶</button>
+    <button data-theme="pikachu" title="Pikachu">⚡</button>
+    <button data-theme="pusheen" title="Pusheen">🐱</button>
+    <button data-theme="chiikawa" title="Chiikawa">🐹</button>
+    <button data-theme="rilakkuma" title="Rilakkuma">🐻</button>
+    <button data-theme="cinnamoroll" title="Cinnamoroll">☁️</button>
+    <button data-theme="mix" title="Mix: a random character each time">🎲</button>
+  </div>
+
+  <div class="actions">
+    <button class="pill ghost" id="phoneBtn" title="Open on your phone + nag notifications">📱 Phone</button>
+    <label class="pill" id="importBtn" title="Import a Google Classroom screenshot">
+      📸 Screenshot
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+    </label>
+    <div class="classroom" id="classroom">
+      <span class="dot" id="classroomDot"></span>
+      <span id="classroomText">Classroom</span>
+      <button class="pill small" id="classroomBtn">Connect</button>
+    </div>
+  </div>
+</header>
+
+<section class="panel import" id="importPanel" hidden>
+  <div class="panel-head">
+    <span id="importTitle">📸 Added from your screenshot</span>
+    <span class="panel-btns">
+      <button class="pill small ghost" id="importUndo">Undo</button>
+      <button class="pill small" id="importOk">OK</button>
+    </span>
+  </div>
+  <ul id="importList"></ul>
+</section>
+
+<section class="panel phone" id="phonePanel" hidden>
+  <div class="panel-head">
+    <span>📱 On your phone</span>
+    <button class="pill small ghost" id="phoneClose">close</button>
+  </div>
+  <div class="phone-grid">
+    <img id="phoneQr" alt="QR code" src="/api/phone/qr.png">
+    <div>
+      <p><b>1. Open it.</b> On the same Wi-Fi, scan the code or go to <a id="phoneUrl" href="#" target="_blank"></a>. This name stays the same even when the Wi-Fi gives the Mac a new number (backup: <span id="phoneIpUrl"></span>, which can change). The Mac has to be awake: it stays awake by itself while plugged in. If you added the planner to your home screen before, delete that icon and add it again from this new link.</p>
+      <p><b>2. Make it an app.</b> iPhone: Safari → Share → <b>Add to Home Screen</b>. Android: Chrome → ⋮ → <b>Add to Home screen</b>. Add <b>/focus</b> too: a full-screen page that only shows what's left.</p>
+      <p><b>3. Let it nag you.</b> Install the free <b>ntfy</b> app, subscribe to the topic below, then turn this on. Your Mac will push a notification to your phone every so often while anything is still to do.</p>
+      <div class="phone-form">
+        <label>topic <input id="ntfyTopic" spellcheck="false"></label>
+        <label>every <select id="nagMinutes"><option>15</option><option>30</option><option>60</option><option>120</option></select> min</label>
+        <label>today's tasks from <select id="nagFrom"><option value="0">morning</option><option value="12">noon</option><option value="15">3 pm</option><option value="18">6 pm</option><option value="20">8 pm</option></select></label>
+        <label class="switch"><input type="checkbox" id="nagEnabled"> nagging on</label>
+        <button class="pill small" id="phoneSave">save</button>
+        <button class="pill small ghost" id="phoneTest">send test</button>
+      </div>
+      <p class="hint">Away from home? Install <b>Tailscale</b> on both devices (free) and use the Mac's Tailscale address instead.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel overdue" id="overdue" hidden>
+  <div class="panel-head">
+    <span>Still to do from earlier days</span>
+    <button class="pill small ghost" id="popupBtn" title="Show the popup window">Show popup</button>
+  </div>
+  <ul id="overdueList"></ul>
+</section>
+
+<main class="layout">
+  <section class="card calendar">
+    <div class="cal-head">
+      <button class="nav" id="prevMonth" aria-label="Previous month">‹</button>
+      <h2 id="monthLabel">Month</h2>
+      <button class="nav" id="nextMonth" aria-label="Next month">›</button>
+      <button class="pill small" id="todayBtn">Today</button>
+    </div>
+    <div class="weekdays">
+      <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <div class="side">
+    <section class="card day">
+      <div class="day-head">
+        <div>
+          <h2 id="dayLabel">Today</h2>
+          <p class="sub" id="daySub"></p>
+        </div>
+        <div class="day-right">
+          <span class="count" id="dayCount"></span>
+          <button class="pill small ghost" id="focusBtn" title="full-screen: only what's left (hold leave or press Esc twice to get out)">🎯 focus</button>
+        </div>
+      </div>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <ul class="tasks" id="tasks"></ul>
+      <form class="add" id="addForm" autocomplete="off">
+        <input id="addInput" placeholder="add something to do…" maxlength="140" required>
+        <button type="submit">＋</button>
+      </form>
+    </section>
+
+    <section class="card spotify closed" id="spotify">
+      <div class="sp-bg" id="spBg"></div>
+      <div class="sp-veil"></div>
+      <img class="sp-art" id="spArt" alt="" src="/static/icon.png">
+      <div class="sp-info">
+        <div class="sp-label"><span id="spLabel">Spotify</span><span class="eq"><i></i><i></i><i></i></span></div>
+        <a class="sp-title" id="spTitle" href="#" target="_blank">Spotify isn't open</a>
+        <div class="sp-artist" id="spArtist">open it and whatever you play shows up here</div>
+        <div class="sp-progress"><div id="spBar"></div></div>
+        <div class="sp-time"><span id="spPos">0:00</span><span id="spDur">0:00</span></div>
+      </div>
+      <div class="sp-controls">
+        <button id="spPrev" title="previous">⏮</button>
+        <button id="spPlay" class="main" title="play / pause">▶</button>
+        <button id="spNext" title="next">⏭</button>
+      </div>
+      <button class="pill small sp-open" id="spOpen">Open Spotify</button>
+      <form class="sp-ask" id="spAskForm" autocomplete="off">
+        <button type="button" id="spMic" title="say it (or use the 🎤 key on your keyboard)">🎤</button>
+        <input id="spAsk" placeholder="play something… e.g. play lover by taylor swift" maxlength="120">
+        <button type="submit" class="go" title="play now">↵</button>
+        <button type="button" class="qadd" id="spQueueAdd" title="add to queue (plays after this song)">＋</button>
+        <button type="button" class="lang" id="spLang" hidden>EN</button>
+        <button type="button" class="hf" id="spHandsFree" hidden>hands-free</button>
+        <button type="button" class="gear" id="spGear" title="Spotify API keys (for one-shot play)">⚙</button>
+      </form>
+      <div class="sp-queue" id="spQueue" hidden>
+        <div class="sp-qhead"><span>up next</span><button type="button" id="spQClear">clear</button></div>
+        <ol id="spQList"></ol>
+      </div>
+      <div class="sp-keys" id="spKeys" hidden>
+        <p>Without keys, "play …" opens the search in Spotify and you tap the top result. With keys it plays straight away. Keys come from <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> → Create app (any name, redirect URI <code>http://127.0.0.1:5151/</code>) → Settings. Spotify now requires Premium for this.</p>
+        <input id="spClientId" placeholder="client id" spellcheck="false">
+        <input id="spClientSecret" placeholder="client secret" type="password" spellcheck="false">
+        <button class="pill small" id="spKeysSave">save</button>
+        <span class="hint" id="spKeysStatus"></span>
+        <div class="sp-acct">
+          <button class="pill small" id="spConnect">Connect Spotify account</button>
+          <span class="hint" id="spAcctStatus">needed to queue your playlists</span>
+        </div>
+        <p class="sp-acct-note">Connect opens Spotify's login on the Mac. If Spotify says "Invalid redirect URI", add <code>http://127.0.0.1:5151/</code> under Redirect URIs in your app's settings on the dashboard and try again.</p>
+      </div>
+    </section>
+
+    <section class="card" id="timer"></section>
+  </div>
+</main>
+
+<footer class="foot">
+  <span id="stats"></span>
+  <span class="hint">Screenshot Google Classroom (⌘⇧4) and it's added to the calendar automatically, or drag one in. Double-click a task to rename it.</span>
+</footer>
+
+<div class="drop" id="drop">📸 drop the screenshot to import</div>
+
+<div class="focus-overlay" id="focusOverlay" hidden>
+  <div class="focus" id="focusInner">
+    <header class="focus-head">
+      <div class="mascot hold" id="focusMascot" title="hold for 4 seconds to force quit"></div>
+      <div>
+        <h1>lock in, Vincent</h1>
+        <p class="sub" id="focusSub">nothing else until these are done</p>
+      </div>
+      <button class="hold-exit" id="focusLeave" title="hold for 2 seconds to leave focus mode"><i></i><span>✕ leave</span></button>
+    </header>
+    <div id="focusTimerSlot"></div>
+    <section class="card"><ul class="tasks big" id="focusTasks"></ul></section>
+    <div id="focusSpotifySlot"></div>
+    <div class="focus-free" id="focusFree" hidden>
+      <div class="free-bg"><i></i><i></i><i></i><i></i></div>
+      <div class="free-float" id="freeFloat"></div>
+      <div class="free-inner">
+        <div class="celebrate-mascot" id="focusFreeMascot"></div>
+        <h2 class="free-title"><span>all</span> <span>done</span> <span>·</span> <span>you're</span> <span>free</span> <span>🎉</span></h2>
+        <p class="free-stats" id="freeStats"></p>
+        <button class="pill" id="focusExit">back to the planner</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+<div class="celebrate" id="celebrate" aria-hidden="true">
+  <div class="sparkles" id="sparkles"></div>
+  <div class="celebrate-mascot" id="celebrateMascot"></div>
+  <div class="celebrate-text" id="celebrateText"></div>
+  <div class="celebrate-sub" id="celebrateSub"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/static/timer.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
